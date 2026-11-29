@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Cảnh báo hạn theo cửa hàng</title>
+<style>
+:root{--bd:#d9dde3;--mu:#5f6b7a;--rd:#c62828;--or:#e65100;--gr:#2e7d32}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f3f5f7;color:#1c2430}
+header{position:sticky;top:0;background:#1b5e20;color:#fff;padding:12px 14px;z-index:5}
+header h1{margin:0;font-size:17px}header .sub{font-size:12px;opacity:.9;margin-top:2px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#fff;border-bottom:1px solid var(--bd)}
+.bar label{font-size:14px}.bar button,.bar select{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:14px}
+.sum{display:flex;gap:8px;padding:10px 14px}.sum div{flex:1;background:#fff;border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}
+.sum b{display:block;font-size:20px}.sum span{font-size:12px;color:var(--mu)}
+.st{margin:8px 14px;background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.st>.h{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;cursor:pointer}
+.st .code{font-weight:700;font-size:16px}.st .asm{font-size:12px;color:var(--mu);margin-left:6px}
+.badge{padding:3px 9px;border-radius:12px;font-size:13px;font-weight:600;background:#e8f5e9;color:var(--gr)}
+.badge.w{background:#fff3e0;color:var(--or)}.badge.x{background:#fdecea;color:var(--rd)}
+.it{border-top:1px solid #eef0f3;padding:9px 12px;font-size:14px}
+.it .n{font-weight:600}.it .m{font-size:12px;color:var(--mu);margin-top:2px}
+.d-x{color:var(--rd);font-weight:700}.d-w{color:var(--or);font-weight:700}
+.msg{padding:30px 14px;text-align:center;color:var(--mu)}
+</style></head><body>
+<header><h1 id="ttl">Cảnh báo hạn theo cửa hàng</h1><div class="sub" id="sub">Đang tải...</div></header>
+<div class="bar"><label><input type="checkbox" id="only" checked> Chỉ hiện CH có cảnh báo</label>
+<select id="asmf" hidden><option value="">Tất cả ASM</option></select><button id="rf">Làm mới</button></div>
+<div class="sum" id="sum"></div><div id="list"></div>
+<script>
+(function(){
+var API='https://script.google.com/macros/s/AKfycbw6iWhg4KMj87aRt-nSIcmmlaCyTMEAUXWhQKDeJsGYOJyIrVQc76Pe0OV1JSSmQPyd/exec';
+var KEY=(new URLSearchParams(location.search)).get('u')||'',DATA=null,open={};
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function load(){$('sub').textContent='Đang tải...';
+ fetch(API+'?api=getAsmAlerts&arg='+encodeURIComponent(JSON.stringify([KEY]))).then(function(r){return r.json();}).then(function(j){
+  if(!j.ok){$('list').innerHTML='<div class="msg">'+esc(j.error||'Lỗi')+'</div>';$('sub').textContent='';return;}
+  DATA=j.data;render();}).catch(function(){$('list').innerHTML='<div class="msg">Không tải được. Kiểm tra mạng rồi bấm Làm mới.</div>';$('sub').textContent='';});}
+function render(){var d=DATA;$('ttl').textContent='Cảnh báo hạn - '+d.asm;
+ $('sub').textContent='Cập nhật '+d.updated+' · SP đã hết hạn hoặc còn ≤'+d.showDays+' ngày, chưa bấm "Đã xử lý"';
+ var asmf=$('asmf');if(d.admin&&asmf.hidden){var as={};d.stores.forEach(function(s){as[s.asm]=1;});Object.keys(as).sort().forEach(function(a){var o=document.createElement('option');o.value=a;o.textContent=a;asmf.appendChild(o);});asmf.hidden=false;}
+ var sel=d.admin?asmf.value:'',only=$('only').checked;
+ var ss=d.stores.filter(function(s){return (!sel||s.asm===sel)&&(!only||s.n>0);});
+ var tn=0,te=0,tc=0;d.stores.forEach(function(s){if(sel&&s.asm!==sel)return;tn+=s.n;te+=s.exp;if(s.n)tc++;});
+ $('sum').innerHTML='<div><b>'+tc+'</b><span>CH có cảnh báo</span></div><div><b>'+tn+'</b><span>SP cảnh báo</span></div><div><b style="color:var(--rd)">'+te+'</b><span>SP đã hết hạn</span></div>';
+ if(!ss.length){$('list').innerHTML='<div class="msg">Không có cửa hàng nào cần cảnh báo.</div>';return;}
+ $('list').innerHTML=ss.map(function(s){var cls=s.exp?'x':s.n?'w':'';
+  var h='<div class="st" data-c="'+s.code+'"><div class="h"><div><span class="code">'+s.code+'</span>'+(d.admin?'<span class="asm">'+esc(s.asm)+'</span>':'')+'</div><span class="badge '+cls+'">'+(s.n?s.n+' SP'+(s.exp?' · '+s.exp+' hết hạn':''):'Không có')+'</span></div>';
+  if(open[s.code]&&s.n)h+=s.items.map(function(o){var t=o.days<0?'<span class="d-x">Quá hạn '+(-o.days)+' ngày</span>':o.days===0?'<span class="d-x">Hết hạn hôm nay</span>':'<span class="d-w">Còn '+o.days+' ngày</span>';
+   return '<div class="it"><div class="n">'+esc(o.name)+'</div><div class="m">HSD '+o.hsd+' · '+t+' · SL '+o.qty+(o.act?' · '+esc(o.act):'')+'</div></div>';}).join('');
+  return h+'</div>';}).join('');}
+$('list').addEventListener('click',function(e){var h=e.target.closest('.h');if(!h)return;var c=h.parentNode.dataset.c;open[c]=!open[c];render();});
+$('only').onchange=render;$('asmf').onchange=render;$('rf').onclick=load;
+load();
+})();
+</script></body></html>
