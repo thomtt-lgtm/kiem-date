@@ -41,7 +41,7 @@
   .seg input:checked+span{font-weight:700;color:var(--g)}
   .ph{display:flex;gap:8px;flex-wrap:wrap}
   .ph img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--bd)}
-  .msg{padding:10px 12px;border-radius:8px;font-size:14px}
+  .msg{padding:12px 14px;border-radius:10px;font-size:15px;font-weight:600;position:fixed;left:12px;right:12px;bottom:84px;z-index:50;box-shadow:0 4px 16px rgba(0,0,0,.25);max-height:40vh;overflow:auto}
   .ok2{background:#e3f2e9;color:var(--g)} .er{background:#fde8e6;color:var(--red)}
   .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bd);padding:10px 16px}
   .bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px;align-items:center}
@@ -99,7 +99,7 @@ window.google={script:{run:mk(null,null)}};})();
 var PHOTOS=[], SKU=[], MIN=20, N=0, STAFF={};
 function $(id){return document.getElementById(id);}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function show(t,ok){var m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok2':'er');m.hidden=false;window.scrollTo(0,document.body.scrollHeight);}
+function show(t,ok){var m=$('msg');m.textContent=t;m.className='msg '+(ok?'ok2':'er');m.hidden=false;m.onclick=function(){m.hidden=true;};}
 function fillStaff(){
   var st=$('store').value,l=STAFF[st]||[],s=$('checkerSel');
   s.innerHTML='<option value="">Chọn nhân viên</option>'+l.map(function(x){return '<option>'+esc(x)+'</option>';}).join('')+'<option value="__o">Khác (nhập tên)</option>';
@@ -215,6 +215,9 @@ $('photos').addEventListener('change',function(e){
 $('save').addEventListener('click',function(){
   var lines=[],rs=$('rows').children;
   for(var i=0;i<rs.length;i++){var r=rs[i];lines.push({code:r.dataset.code||'',name:r.querySelector('.nm').value,hsd:iso(r.querySelector('.hs').value),qty:r.querySelector('.qt').value,act:r.querySelector('.ac').value});}
+  if(!$('store').value){show('Chưa chọn cửa hàng. Chưa lưu.',false);$('store').scrollIntoView({block:'center'});return;}
+  if(!who()){show('Chưa chọn/nhập tên nhân viên. Chưa lưu.',false);$('checkerSel').scrollIntoView({block:'center'});return;}
+  if(!$('group').value){show('Chưa chọn QUẦY KIỂM DATE. Chưa lưu – chọn quầy rồi bấm Lưu lại.',false);$('group').scrollIntoView({block:'center'});return;}
   var probs=[],first=null,filled=0;
   [].slice.call(rs).forEach(function(r,i){r.classList.remove('bad');var nm=r.querySelector('.nm').value.trim(),hsRaw=r.querySelector('.hs').value.trim();
     if(!nm&&!hsRaw)return;var why='';
