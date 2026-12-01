@@ -114,6 +114,7 @@ function iso(v){var d=String(v||'').replace(/\D/g,'');if(d.length!==6&&d.length!
 function hsMask(v){var d=String(v).replace(/\D/g,'').slice(0,8),o=d.slice(0,2);if(d.length>2)o+='/'+d.slice(2,4);if(d.length>4)o+='/'+d.slice(4);return o;}
 function vn(s){var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
 function daysLeft(v){v=iso(v);if(!v)return null;var p=v.split('-');return Math.round((Date.UTC(+p[0],+p[1]-1,+p[2])-todayMs())/86400000);}
+function badDate(v){var raw=String(v||'').trim();var nd=raw.replace(/\D/g,'').length;if(!nd)return '';if(nd!==6&&nd!==8)return nd>=5?'Check lại date':'';var h=iso(raw);if(!h)return 'Check lại date';var dl=daysLeft(raw);if(dl<-180||dl>1825)return 'Check lại date';return '';}
 
 function addRow(){
   N++;
@@ -146,8 +147,9 @@ function upd(){
   var rs=$('rows').children,c=0;
   for(var i=0;i<rs.length;i++){
     var r=rs[i],nm=r.querySelector('.nm').value.trim(),hs=r.querySelector('.hs').value,b=r.querySelector('.bd');
-    var dl=daysLeft(hs),lv='';
-    if(dl===null){var nd=hs.replace(/\D/g,'').length;if(nd>=6){b.className='bd b exp';b.textContent='Ngày chưa đúng';}else{b.className='bd b';b.textContent='Chưa nhập HSD';}}
+    var dl=daysLeft(hs),lv='',bdm=badDate(hs);
+    if(bdm){b.className='bd b exp';b.textContent='⚠ Check lại date (sai ngày/tháng/năm)';dl=null;}
+    else if(dl===null){b.className='bd b';b.textContent='Chưa nhập HSD';}
     else if(dl<0){b.className='bd b exp';b.textContent='Đã hết hạn '+(-dl)+' ngày';lv='exp';}
     else if(dl<=7){b.className='bd b red';b.textContent=dl+' ngày (Đỏ)';lv='red';}
     else if(dl<=30){b.className='bd b yel';b.textContent=dl+' ngày (Vàng)';lv='yel';}
@@ -218,7 +220,7 @@ $('save').addEventListener('click',function(){
     if(!nm&&!hsRaw)return;var why='';
     if(nm&&!r.dataset.code&&/^\d{4,}$/.test(nm)){var fs=findSku(nm);if(fs){r.querySelector('.nm').value=fs[1];r.dataset.code=fs[0];nm=fs[1];}else{r.dataset.code=nm;nm='(Chưa có trong danh mục) mã '+nm;r.querySelector('.nm').value=nm;}}
     var h=iso(hsRaw),q=parseFloat(String(r.querySelector('.qt').value).replace(',','.')),dl=daysLeft(hsRaw);
-    if(why){}else if(!nm)why='chưa nhập sản phẩm';else if(!h)why='chưa nhập HSD';else if(isNaN(q)||q<=0)why='chưa nhập số lượng';else if(dl<=7&&!r.querySelector('.ac').value)why='chưa chọn hướng xử lý';
+    if(why){}else if(!nm)why='chưa nhập sản phẩm';else if(!h)why='chưa nhập HSD';else if(badDate(hsRaw))why='CHECK LẠI DATE – ngày/tháng/năm sai';else if(isNaN(q)||q<=0)why='chưa nhập số lượng';else if(dl<=7&&!r.querySelector('.ac').value)why='chưa chọn hướng xử lý';
     if(why){r.classList.add('bad');probs.push((i+1)+' ('+why+')');if(!first)first=r;}else filled++;});
   if(probs.length){show('Chưa lưu được. '+probs.length+' dòng cần sửa (đang tô đỏ): dòng '+probs.slice(0,8).join(', ')+(probs.length>8?'...':'')+'.',false);first.scrollIntoView({block:'center'});return;}
   if(filled<MIN){show('Cần nhập tối thiểu '+MIN+' sản phẩm. Hiện mới có '+filled+' sản phẩm hợp lệ.',false);return;}
