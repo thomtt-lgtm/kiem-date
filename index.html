@@ -86,6 +86,7 @@
 <div class="bar"><div class="in"><button class="btn" id="save">Lưu kết quả</button></div></div>
 
 <script>
+try{if(/zalo|fban|fbav|fb_iab|messenger|instagram|micromessenger|tiktok/i.test(navigator.userAgent)){document.addEventListener('DOMContentLoaded',function(){var b=document.createElement('div');b.style.cssText='background:#fff3cd;color:#664d03;padding:8px 12px;font-size:13px;text-align:center';b.textContent='Bạn đang mở trong app chat nên camera quét mã có thể bị chặn. Bấm ⋯ → "Mở bằng trình duyệt" (Safari/Chrome) để quét trực tiếp.';document.body.insertBefore(b,document.body.firstChild);});}}catch(e){}
 (function(){var API='https://script.google.com/macros/s/AKfycbw6iWhg4KMj87aRt-nSIcmmlaCyTMEAUXWhQKDeJsGYOJyIrVQc76Pe0OV1JSSmQPyd/exec';
 function mk(ok,fail){return new Proxy({},{get:function(_,name){
  if(name==='withSuccessHandler')return function(f){return mk(f,fail);};
@@ -325,6 +326,7 @@ function toggleTorch(){
   SC.torch=!SC.torch;track().applyConstraints({advanced:[{torch:SC.torch}]}).catch(function(){});
   $('scanTc').style.background=SC.torch?'#fff3d6':'#f6f8f7';
 }
+function inApp(){return /zalo|fban|fbav|fb_iab|messenger|instagram|line\/|; wv\)|micromessenger|tiktok/i.test(navigator.userAgent||'');}
 function startCam(devId){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){scMsg('Máy không mở được camera trực tiếp. Bấm "Hoặc chụp ảnh mã vạch".');return;}
   var vc=devId?{deviceId:{exact:devId},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
@@ -367,7 +369,13 @@ function startCam(devId){
       SC.busy=true;n++;
       tryFrame().then(function(c){SC.busy=false;if(c)scDone(c);else if(!SC.done)scMsg('Đang quét... Đặt mã vạch vào khung xanh, cách 10-15cm');});
     },300);
-  }).catch(function(){scMsg('Không mở được camera trên trang này. Bấm "Hoặc chụp ảnh mã vạch".');});
+  }).catch(function(e){var nm=e&&e.name||'',tip;
+    if(/NotAllowed|Security|Permission/i.test(nm))tip=inApp()?'Camera bị chặn vì đang mở trong app chat. Bấm ⋯ → "Mở bằng trình duyệt" (Chrome/Safari).':'Camera đang bị CHẶN quyền. Bấm biểu tượng ổ khóa (hoặc ⋯) cạnh địa chỉ web → Quyền/Cài đặt trang web → Camera → Cho phép, rồi tải lại trang. (iPhone: Cài đặt → Safari → Camera → Hỏi/Cho phép).';
+    else if(/NotReadable|TrackStart|Abort/i.test(nm))tip='Camera đang được app khác dùng. Đóng các app/tab đang bật camera rồi mở lại.';
+    else if(/NotFound|Overconstrained|DevicesNotFound/i.test(nm))tip='Máy không tìm thấy camera phù hợp.';
+    else tip='Không mở được camera trên trang này.';
+    scMsg(tip+' Trong lúc đó bấm "Hoặc chụp ảnh mã vạch" để chụp mã (không cần quyền camera trực tiếp). ['+(nm||'lỗi')+']');
+    var l=document.querySelector('#scanPhoto');if(l&&l.parentNode){l.parentNode.style.cssText='background:#1f6f3d;color:#fff;border-color:#1f6f3d;font-weight:700';}});
 }
 function scDone(c){
   if(SC.done)return;SC.done=true;
