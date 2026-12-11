@@ -254,7 +254,7 @@ function loadAlerts(){var st=$('store').value,box=$('alerts');if(!st){box.innerH
 google.script.run.withSuccessHandler(function(a){renderAlerts(st,a||[]);}).withFailureHandler(function(){}).getAlerts(st);}
 function renderAlerts(st,a){var box=$('alerts');if(!a.length){box.innerHTML='';return;}
 var h='<div class="al"><b>Cần xử lý: '+a.length+' sản phẩm sắp hết hạn hoặc đã hết hạn</b>';
-a.forEach(function(o,i){var t=o.days<0?'Đã quá hạn '+(-o.days)+' ngày':o.days===0?'Hết hạn hôm nay':'Còn '+o.days+' ngày';
+a.forEach(function(o,i){try{var nm0=String(o.name||'').trim(),cd=String(o.code||'').trim()||(/^\d{4,}$/.test(nm0)?nm0:'');if(cd&&(!nm0||/^\d{4,}$/.test(nm0)||/^\(Chưa có/.test(nm0))){var fs=findSku(cd);o.name=fs?fs[1]:(nm0&&!/^\d{4,}$/.test(nm0)?nm0:'Mã '+cd+' (chưa có tên trong danh mục)');}}catch(e){}var t=o.days<0?'Đã quá hạn '+(-o.days)+' ngày':o.days===0?'Hết hạn hôm nay':'Còn '+o.days+' ngày';
 h+='<div class="ai" id="ai'+i+'"><div class="n">'+esc(o.name)+'<br><span style="font-size:12px">HSD '+o.hsd+' - '+t+'</span></div><button type="button" data-i="'+i+'">Đã xử lý</button></div>';});
 box.innerHTML=h+'</div>';
 [].slice.call(box.querySelectorAll('button')).forEach(function(b){b.onclick=function(){var o=a[+b.dataset.i],row=$('ai'+b.dataset.i);
