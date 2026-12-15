@@ -214,7 +214,7 @@ $('photos').addEventListener('change',function(e){
 });
 
 $('save').addEventListener('click',function(){
-  if(window.kdLocked){show('Còn mã cận date/hết hạn chưa xử lý. Xử lý xong mới lưu kiểm date.',false);$('alerts').scrollIntoView({block:'center'});return;}
+  if(window.kdLocked){show('Còn mã còn ≤1 ngày hoặc hết hạn chưa xử lý. Xử lý xong mới lưu kiểm date.',false);$('alerts').scrollIntoView({block:'center'});return;}
   var lines=[],rs=$('rows').children;
   for(var i=0;i<rs.length;i++){var r=rs[i];lines.push({code:r.dataset.code||'',name:r.querySelector('.nm').value,hsd:iso(r.querySelector('.hs').value),qty:r.querySelector('.qt').value,act:r.querySelector('.ac').value});}
   if(!$('store').value){show('Chưa chọn cửa hàng. Chưa lưu.',false);$('store').scrollIntoView({block:'center'});return;}
@@ -254,8 +254,8 @@ $('save').addEventListener('click',function(){
 function loadAlerts(){var st=$('store').value,box=$('alerts');if(!st){box.innerHTML='';lockCard(false);return;}
 google.script.run.withSuccessHandler(function(a){renderAlerts(st,a||[]);}).withFailureHandler(function(){}).getAlerts(st);}
 function lockCard(on){var c=$('alerts').nextElementSibling;if(c){c.style.pointerEvents=on?'none':'';c.style.opacity=on?'.35':'';}window.kdLocked=!!on;}
-function renderAlerts(st,a){var box=$('alerts');if(!a.length){box.innerHTML='';lockCard(false);return;}lockCard(true);
-var h='<div class="al"><b>Cần xử lý: '+a.length+' sản phẩm sắp hết hạn hoặc đã hết hạn</b><div style="font-size:13px;margin-top:4px">Xử lý xong tất cả mới được kiểm date ngày mới.</div>';
+function renderAlerts(st,a){var box=$('alerts');if(!a.length){box.innerHTML='';lockCard(false);return;}var blk=a.filter(function(o){return Number(o.days)<=1;}).length;lockCard(blk>0);
+var h='<div class="al"><b>Cần xử lý: '+a.length+' sản phẩm sắp hết hạn hoặc đã hết hạn</b><div style="font-size:13px;margin-top:4px">'+(blk?'Còn '+blk+' mã còn ≤1 ngày hoặc đã hết hạn: xử lý xong mới được kiểm date. Mã còn từ 2 ngày trở lên không chặn.':'Không có mã còn ≤1 ngày, vẫn kiểm date bình thường.')+'</div>';
 a.forEach(function(o,i){try{var nm0=String(o.name||'').trim(),cd=String(o.code||'').trim()||(/^\d{4,}$/.test(nm0)?nm0:'');if(cd&&(!nm0||/^\d{4,}$/.test(nm0)||/^\(Chưa có/.test(nm0))){var fs=findSku(cd);o.name=fs?fs[1]:(nm0&&!/^\d{4,}$/.test(nm0)?nm0:'Mã '+cd+' (chưa có tên trong danh mục)');}}catch(e){}var t=o.days<0?'Đã quá hạn '+(-o.days)+' ngày':o.days===0?'Hết hạn hôm nay':'Còn '+o.days+' ngày';
 h+='<div class="ai" id="ai'+i+'"><div class="n">'+esc(o.name)+'<br><span style="font-size:12px">HSD '+o.hsd+' - '+t+'</span></div><button type="button" data-i="'+i+'">Đã xử lý</button></div>';});
 box.innerHTML=h+'</div>';
