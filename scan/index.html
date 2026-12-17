@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Quét mã vạch tem giá</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101714;color:#fff;font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+.top{padding:10px 14px;background:#1b7a43;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top b{font-size:16px}
+.vb{position:relative;width:100%;aspect-ratio:4/3;max-height:46vh;background:#000;overflow:hidden}
+.vb video{width:100%;height:100%;object-fit:cover}
+.fr{position:absolute;left:10%;right:10%;top:30%;height:40%;border:3px solid #3ddc84;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none}
+.ctl{display:flex;gap:8px;padding:8px 12px}
+.ctl button,.bt button,.bt label{flex:1;padding:10px;border:0;border-radius:10px;background:#f6f8f7;color:#1f2a24;font-size:14px;font-weight:600;text-align:center;cursor:pointer}
+.msg{padding:4px 14px;min-height:26px;color:#cfe;font-size:14px}
+.msg.ok{color:#3ddc84;font-weight:700}
+.msg.bad{color:#ff8a80}
+.big{margin:4px 12px;padding:14px;border:0;border-radius:12px;background:#3ddc84;color:#0b2a17;font-size:17px;font-weight:700;cursor:pointer}
+.bt{display:flex;gap:8px;padding:8px 12px}
+.bt .done{background:#c62828;color:#fff}
+.lst{flex:1;overflow:auto;padding:4px 12px 16px}
+.lst div{padding:7px 0;border-bottom:1px solid #2a3a31;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.lst .t{color:#9db3a6;font-size:13px}
+.lst .nf{color:#ff8a80}
+</style>
+</head>
+<body>
+<div class="top"><b>📷 Quét mã vạch tem giá</b><span id="cnt">Đã quét: 0</span></div>
+<div class="vb"><video id="vid" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video><div class="fr"></div></div>
+<div class="ctl"><button type="button" id="sw">🔄 Đổi camera</button><button type="button" id="zm">🔍 1x</button><button type="button" id="tc">💡 Đèn</button></div>
+<div class="msg" id="msg">Đang mở camera...</div>
+<button type="button" class="big" id="snap">📸 Chụp &amp; quét</button>
+<div class="bt"><label>Hoặc chụp ảnh mã vạch<input id="photo" type="file" accept="image/*" capture="environment" hidden></label><button type="button" class="done" id="close">Xong, đóng</button></div>
+<div class="lst" id="lst"></div>
+<script>
+/* Trang quét mã vạch liên tục. Gửi từng mã về cổng đào tạo (cửa sổ đã mở trang này) bằng postMessage. */
+var S={stream:null,timer:null,busy:false,det:null,zx:null,devs:null,di:-1,zoom:1,torch:false,last:'',lastAt:0,n:0};
+function $(id){return document.getElementById(id);}
+function say(t,cls){var e=$('msg');e.textContent=t;e.className='msg'+(cls?' '+cls:'');}
+function loadZX(cb){if(window.ZXing){S.zx=window.ZXing;cb(true);return;}var s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=function(){S.zx=window.ZXing;cb(!!S.zx);};s.onerror=function(){cb(false);};document.head.appendChild(s);}
+function zxDecode(cv){try{var Z=S.zx,hs=new Map();hs.set(Z.DecodeHintType.TRY_HARDER,true);var rd=new Z.MultiFormatReader();rd.setHints(hs);return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))).getText();}catch(e){return null;}}
+function decode(cv){
+  if(S.det)return S.det.detect(cv).then(function(r){return r&&r.length?r[0].rawValue:null;}).catch(function(){return null;});
+  if(!S.zx)return Promise.resolve(null);
+  return Promise.resolve(zxDecode(cv));
+}
+function ensure(cb){
+  if(window.BarcodeDetector&&!S.det){try{S.det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});}catch(e){S.det=null;}}
+  if(S.det){cb();return;}
+  loadZX(function(ok){if(!ok)say('Không tải được bộ đọc mã. Kiểm tra mạng rồi thử lại.','bad');cb();});
+}
+function stop(){if(S.timer){clearInterval(S.timer);S.timer=null;}if(S.stream){S.stream.getTracks().forEach(function(t){t.stop();});S.stream=null;}}
+function track(){return S.stream&&S.stream.getVideoTracks()[0];}
+function caps(){try{var t=track();return t&&t.getCapabilities?t.getCapabilities():{};}catch(e){return {};}}
+function sw(){
+  var go=function(){if(!S.devs||S.devs.length<2){say('Máy chỉ có một camera');return;}S.di=(S.di+1)%S.devs.length;stop();start(S.devs[S.di].deviceId);};
+  if(S.devs){go();return;}
+  navigator.mediaDevices.enumerateDevices().then(function(l){S.devs=l.filter(function(d){return d.kind==='videoinput';});var t=track(),cur=t&&t.getSettings?t.getSettings().deviceId:null;S.di=Math.max(0,S.devs.findIndex(function(d){return d.deviceId===cur;}));go();});
+}
+function zm(){
+  var c=caps();if(!c.zoom){say('Máy không hỗ trợ zoom');return;}
+  var mx=c.zoom.max||1,st=[1,2,3].filter(function(z){return z<=mx;});if(st.length<2)st=[c.zoom.min||1,mx];
+  var i=st.indexOf(S.zoom);S.zoom=st[(i+1)%st.length];
+  track().applyConstraints({advanced:[{zoom:S.zoom}]}).catch(function(){});
+  $('zm').textContent='🔍 '+(Math.round(S.zoom*10)/10)+'x';
+}
+function tc(){
+  var c=caps();if(!c.torch){say('Máy không hỗ trợ bật đèn');return;}
+  S.torch=!S.torch;track().applyConstraints({advanced:[{torch:S.torch}]}).catch(function(){});
+  $('tc').style.background=S.torch?'#fff3d6':'#f6f8f7';
+}
+function start(devId){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('Máy không mở được camera trực tiếp. Bấm "Hoặc chụp ảnh mã vạch".','bad');return;}
+  var vc=devId?{deviceId:{exact:devId},width:{ideal:1920},height:{ideal:1080}}:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
+  navigator.mediaDevices.getUserMedia({video:vc,audio:false}).then(function(st){
+    S.stream=st;var v=$('vid');
+    v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.muted=true;v.controls=false;v.disablePictureInPicture=true;
+    v.srcObject=st;
+    var pl=function(){var p=v.play();if(p&&p.catch)p.catch(function(){say('Chạm vào khung camera một lần để bật');});};
+    v.onclick=pl;pl();
+    try{var cp=caps();if(cp.focusMode&&cp.focusMode.indexOf('continuous')>=0)track().applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});}catch(e){}
+    say('Đặt mã vạch vào khung xanh, cách 10-15cm. Quét liên tục, xong bấm "Xong, đóng".');
+    var cv=document.createElement('canvas');
+    function vis(){var W=v.videoWidth,H=v.videoHeight,vb=v.parentNode,ba=vb.clientWidth/vb.clientHeight,va=W/H,w=W,h=H,x=0,y=0;
+      if(va>ba){w=Math.round(H*ba);x=Math.round((W-w)/2);}else{h=Math.round(W/ba);y=Math.round((H-h)/2);}
+      return {x:x,y:y,w:w,h:h};}
+    function grab(sx,sy,sw,sh,maxW,enh){
+      var k=Math.min(2,maxW/sw);cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);
+      var x=cv.getContext('2d');x.drawImage(v,sx,sy,sw,sh,0,0,cv.width,cv.height);
+      if(enh){try{var im=x.getImageData(0,0,cv.width,cv.height),d=im.data,lo=255,hi=0,i,g;
+        for(i=0;i<d.length;i+=4){g=(d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11);d[i]=g;if(g<lo)lo=g;if(g>hi)hi=g;}
+        var sc=hi>lo?255/(hi-lo):1;
+        for(i=0;i<d.length;i+=4){g=(d[i]-lo)*sc;d[i]=d[i+1]=d[i+2]=g;}
+        x.putImageData(im,0,0);}catch(e){}}
+      return cv;
+    }
+    function tryFrame(){
+      var q=vis(),fx=q.x+Math.round(q.w*.1),fy=q.y+Math.round(q.h*.3),fw=Math.round(q.w*.8),fh=Math.round(q.h*.4);
+      var cr=[[fx,fy,fw,fh,1600,false],[fx,fy,fw,fh,1600,true],[q.x,q.y,q.w,q.h,1280,true],[q.x,q.y,q.w,q.h,1280,false]];
+      var i=0;
+      return (function next(){
+        if(i>=cr.length)return Promise.resolve(null);
+        var a=cr[i++];
+        return decode(grab(a[0],a[1],a[2],a[3],a[4],a[5])).then(function(c){return c||next();});
+      })();
+    }
+    S.snap=function(){if(!v.videoWidth){say('Camera chưa sẵn sàng, chạm vào khung camera rồi thử lại','bad');return;}say('Đang đọc...');tryFrame().then(function(c){if(c)got(c,true);else say('Chưa đọc được. Đưa mã vạch lại gần, giữ thẳng ngang, đủ sáng rồi bấm lại.','bad');});};
+    S.timer=setInterval(function(){
+      if(S.busy)return;
+      if(!v.videoWidth||v.paused){say('Camera chưa chạy. Chạm vào khung camera để bật.','bad');return;}
+      S.busy=true;
+      tryFrame().then(function(c){S.busy=false;if(c)got(c,false);});
+    },300);
+  }).catch(function(){say('Không mở được camera. Cho phép camera cho trang này, hoặc bấm "Hoặc chụp ảnh mã vạch".','bad');});
+}
+function got(c,force){
+  var d=String(c).replace(/\D/g,'');if(d.length<6)return;
+  var now=Date.now();
+  if(!force&&d===S.last&&now-S.lastAt<3000)return;   // cùng một mã giữ trước camera: không gửi lặp
+  S.last=d;S.lastAt=now;S.n++;
+  $('cnt').textContent='Đã quét: '+S.n;
+  try{if(navigator.vibrate)navigator.vibrate(80);}catch(e){}
+  var row=document.createElement('div');row.dataset.c=d;row.innerHTML='<span>'+d+'</span><span class="t">đang gửi…</span>';
+  $('lst').insertBefore(row,$('lst').firstChild);
+  if(window.opener&&!window.opener.closed){
+    try{window.opener.postMessage({type:'tgscan',code:d},'*');say('✔ Đã gửi '+d,'ok');}catch(e){say('Không gửi được về cổng','bad');}
+  }else{
+    say('Mất kết nối với cổng. Đóng trang này và bấm 📷 từ cổng đào tạo.','bad');
+    row.lastChild.textContent='chưa gửi';row.lastChild.className='t nf';
+  }
+}
+window.addEventListener('message',function(e){
+  if(e.source!==window.opener)return;
+  var m=e.data;if(!m||m.type!=='tgack')return;
+  var rows=document.querySelectorAll('#lst div[data-c="'+String(m.code||'').replace(/\D/g,'')+'"]');
+  if(!rows.length)return;
+  var t=rows[0].lastChild;
+  if(m.ten){t.textContent=m.ten;t.className='t';}else{t.textContent='chưa có trong danh sách';t.className='t nf';}
+});
+$('snap').onclick=function(){if(S.snap)S.snap();};
+$('sw').onclick=sw;$('zm').onclick=zm;$('tc').onclick=tc;
+$('close').onclick=function(){stop();try{window.close();}catch(e){}say('Đã dừng camera. Chị đóng tab này để quay lại cổng.');};
+$('photo').onchange=function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;say('Đang đọc ảnh...');
+  var rd=new FileReader();rd.onload=function(){var img=new Image();img.onload=function(){
+    var k=Math.min(1,1600/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    ensure(function(){decode(cv).then(function(c){if(c)got(c,true);else say('Không đọc được mã. Chụp lại gần và rõ hơn.','bad');});});};img.src=rd.result;};rd.readAsDataURL(f);
+  e.target.value='';
+};
+window.addEventListener('pagehide',stop);
+ensure(function(){start();});
+</script>
+</body>
+</html>
